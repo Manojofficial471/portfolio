@@ -39,20 +39,8 @@ export const own = [
   },
 ] as const;
 
-/** One per vehicle in the 3D street, left to right. */
+/** Apps built for clients. The ones people can install come first. */
 export const work: { name: string; kind: string; text: string; links: Link[] }[] = [
-  {
-    name: 'Davos Taxi',
-    kind: 'Taxi booking',
-    text: 'For riders and drivers: sign in by OTP, request a ride, follow it live on the map and navigate to the drop.',
-    links: [],
-  },
-  {
-    name: 'Grivalam',
-    kind: 'Bus booking',
-    text: 'Pick a travel date, see which seats are free, and get the ticket. Seats stay current through Firebase.',
-    links: [{ label: 'Google Play', href: play('com.newpackage.t_v_m.flutter') }],
-  },
   {
     name: 'Kerala Cabs',
     kind: 'Cab booking, two apps',
@@ -63,12 +51,27 @@ export const work: { name: string; kind: string; text: string; links: Link[] }[]
     ],
   },
   {
+    name: 'Grivalam',
+    kind: 'Bus booking',
+    text: 'Pick a travel date, see which seats are free, and get the ticket. Seats stay current through Firebase.',
+    links: [{ label: 'Google Play', href: play('com.newpackage.t_v_m.flutter') }],
+  },
+  {
+    name: 'Davos Taxi',
+    kind: 'Taxi booking',
+    text: 'For riders and drivers: sign in by OTP, request a ride, follow it live on the map and navigate to the drop.',
+    links: [],
+  },
+  {
     name: 'Barrow',
     kind: 'CRM for site teams',
     text: 'Job diaries, timesheets, site audits, invoices and attendance, with live chat and a different view for each role.',
     links: [],
   },
 ];
+
+/** Every app that has a tower in the city, in the order the towers stand. */
+export const towers: { name: string; kind: string; text: string; links: readonly Link[] }[] = [...own.map(({ name, text, links }) => ({ name, kind: 'My own app', text, links })), ...work];
 
 /** One per 3D tile, in reading order. */
 export const more: { name: string; text: string; glyph: Glyph; href?: string }[] = [

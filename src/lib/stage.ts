@@ -2,8 +2,6 @@
 export const stage = {
   /** 0 = a finished app · 1 = pulled apart into its widgets. */
   apart: 1,
-  /** Which street card is in the middle, on screens that show one at a time. */
-  card: 0,
   /** The tile whose row is being pointed at, or -1. */
   tile: -1,
   /** How far along the story the page is: 0 = opening, 1 = first chapter, and in between. */
@@ -44,7 +42,7 @@ export const flow = {
 };
 
 /** The colour of touch. */
-export const LIME = '#32cd32';
+export const GOLD = '#ffb71f';
 
 export const damp = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * Math.min(dt, 0.05)));
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -5,6 +5,8 @@ export type Chapter = {
   text: string;
   /** What a developer calls it. */
   term?: string;
+  /** What the same piece is in the real app beside the toy one. */
+  real?: string;
   play?: 'tap' | 'net' | 'both';
 };
 
@@ -14,36 +16,42 @@ export const chapters: Chapter[] = [
     title: 'Every screen starts empty',
     text: 'Think of a plot of land with the rooms marked out. Nothing is built yet, but each part of the screen has its place.',
     term: 'Scaffold',
+    real: 'the Savings jars screen, before anything is on it.',
   },
   {
     name: 'Top bar',
     title: 'A sign goes on top',
     text: 'Like the name board above a shop, the top bar tells you where you are.',
     term: 'AppBar',
+    real: 'the screen’s name, with your total savings under it.',
   },
   {
     name: 'Card',
     title: 'A card shows what matters',
-    text: 'The most important thing gets its own box, so your eye finds it first. Here it will count your taps.',
+    text: 'The most important thing gets its own box, so your eye finds it first. The toy one will count your taps.',
     term: 'Card',
+    real: 'a jar for one goal. The coins show how full it is.',
   },
   {
     name: 'List',
     title: 'One row, used many times',
     text: 'I design a single row, then the app repeats it like a rubber stamp. Ten rows or ten thousand, it is the same stamp.',
     term: 'ListTile',
+    real: 'one jar card, repeated for every goal you add.',
   },
   {
     name: 'Menu',
     title: 'A menu you can reach',
     text: 'Like the buttons in a lift, it takes you to each part of the app. It sits at the bottom because that is where your thumb is.',
     term: 'NavigationBar',
+    real: 'four tabs, and a circle that marks the open one.',
   },
   {
     name: 'Button',
     title: 'One button for the main job',
     text: 'It floats above everything, so it is always there when you need it. Go on, press it.',
     term: 'FloatingActionButton',
+    real: 'the white plus. It adds a new jar, and sits at the top.',
     play: 'tap',
   },
   {

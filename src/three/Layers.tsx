@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html, RoundedBox } from '@react-three/drei';
-import { LIME, damp, flow, stage } from '@/lib/stage';
+import { GOLD, damp, flow, stage } from '@/lib/stage';
 import { sheet, useFont, usePicture } from './kit';
 
 type Paint = (c: CanvasRenderingContext2D, w: number, h: number, font: string, step: number, count: number) => void;
@@ -141,7 +141,7 @@ const system = (c: CanvasRenderingContext2D, w: number, h: number, f: string) =>
 
 const WIDGETS: Widget[] = [
   {
-    y: 0, w: 1.92, h: 4.0, r: 0.28, level: 1, open: '#093e78', idle: '#093e78', steps: [1], tag: 'Empty page', term: 'Scaffold', tagY: 1.86,
+    y: 0, w: 1.92, h: 4.0, r: 0.28, level: 1, open: '#0a5a58', idle: '#0a5a58', steps: [1], tag: 'Empty page', term: 'Scaffold', tagY: 1.86,
     paint: system,
     lesson: (c, w, h, f, step) => {
       system(c, w, h, f);
@@ -161,7 +161,7 @@ const WIDGETS: Widget[] = [
     },
   },
   {
-    y: 1.44, w: 1.76, h: 0.48, r: 0.2, level: 2, open: '#1159a6', idle: '#0d4a8d', steps: [2], tag: 'Top bar', term: 'AppBar',
+    y: 1.44, w: 1.76, h: 0.48, r: 0.2, level: 2, open: '#13635f', idle: '#105451', steps: [2], tag: 'Top bar', term: 'AppBar',
     paint: (c, w, h, f) => {
       for (const [y, l] of [[0.38, 0.36], [0.5, 0.36], [0.62, 0.22]]) bar(c, h * 0.34, h * y - h * 0.022, h * l, h * 0.045);
       write(c, f, 'Manoj', h * 0.95, h * 0.52, h * 0.4, 700);
@@ -173,7 +173,7 @@ const WIDGETS: Widget[] = [
     },
   },
   {
-    y: 0.58, w: 1.76, h: 1.1, r: 0.22, level: 3, open: '#ffffff', idle: '#1762b4', steps: [3, 7, 11], tag: 'Card', tagY: 0.1,
+    y: 0.58, w: 1.76, h: 1.1, r: 0.22, level: 3, open: '#ffffff', idle: '#186b67', steps: [3, 7, 11], tag: 'Card', tagY: 0.1,
     paint: (c, w, h, f) => {
       write(c, f, 'Flutter', w * 0.08, h * 0.25, h * 0.24, 800);
       write(c, f, 'developer', w * 0.08, h * 0.5, h * 0.24, 800);
@@ -201,11 +201,11 @@ const WIDGETS: Widget[] = [
       }
     },
   },
-  { y: -0.22, w: 1.76, h: 0.4, r: 0.14, level: 2.6, open: '#e8f0f9', idle: '#0f4f97', steps: [4], paint: row('purse', 'KaasuWise', 'Money tracker') },
-  { y: -0.67, w: 1.76, h: 0.4, r: 0.14, level: 2.6, open: '#e8f0f9', idle: '#0f4f97', steps: [4], tag: 'List', term: 'ListTile', paint: row('note', 'Paadal', 'Music player') },
-  { y: -1.12, w: 1.76, h: 0.4, r: 0.14, level: 2.6, open: '#e8f0f9', idle: '#0f4f97', steps: [4], paint: row('bus', 'Grivalam', 'Bus booking') },
+  { y: -0.22, w: 1.76, h: 0.4, r: 0.14, level: 2.6, open: '#eaf7f7', idle: '#125a56', steps: [4], paint: row('purse', 'KaasuWise', 'Money tracker') },
+  { y: -0.67, w: 1.76, h: 0.4, r: 0.14, level: 2.6, open: '#eaf7f7', idle: '#125a56', steps: [4], tag: 'List', term: 'ListTile', paint: row('note', 'Paadal', 'Music player') },
+  { y: -1.12, w: 1.76, h: 0.4, r: 0.14, level: 2.6, open: '#eaf7f7', idle: '#125a56', steps: [4], paint: row('bus', 'Grivalam', 'Bus booking') },
   {
-    y: -1.62, w: 1.76, h: 0.46, r: 0.22, level: 2, open: '#1159a6', idle: '#0d4a8d', steps: [5], tag: 'Menu', term: 'NavigationBar', tagY: -0.3,
+    y: -1.62, w: 1.76, h: 0.46, r: 0.22, level: 2, open: '#13635f', idle: '#105451', steps: [5], tag: 'Menu', term: 'NavigationBar', tagY: -0.3,
     paint: (c, w, h) => {
       c.globalAlpha = 0.22;
       bar(c, w * 0.06, h * 0.2, h * 1.16, h * 0.6);
@@ -216,7 +216,7 @@ const WIDGETS: Widget[] = [
     },
   },
   {
-    x: 0.6, y: -1.14, w: 0.48, h: 0.48, r: 0.17, level: 3.9, open: LIME, idle: LIME, button: true, steps: [6], tag: 'Button', term: 'FloatingActionButton',
+    x: 0.6, y: -1.14, w: 0.48, h: 0.48, r: 0.17, level: 3.9, open: GOLD, idle: GOLD, button: true, steps: [6], tag: 'Button', term: 'FloatingActionButton',
     paint: (c, w, h) => {
       bar(c, w * 0.28, h * 0.465, w * 0.44, h * 0.07);
       bar(c, w * 0.465, h * 0.28, w * 0.07, h * 0.44);
@@ -224,7 +224,7 @@ const WIDGETS: Widget[] = [
   },
 ];
 
-const WHITE = new THREE.Color('#ffffff'), INK = new THREE.Color('#0b0b0c');
+const WHITE = new THREE.Color('#ffffff'), INK = new THREE.Color('#051a1c');
 const shade = new THREE.Color();
 
 function outline(w: number, h: number, r: number) {
@@ -278,7 +278,7 @@ function Piece({ d, font, calm }: { d: Widget; font: string; calm: boolean }) {
     g.position.z = 0.1 + level * (0.07 + n.open * 0.45) + n.lit * 0.5 + (1 - n.here) * 2.2 + n.kick * 0.3;
     g.scale.setScalar(0.8 + n.here * 0.2 + n.kick * 0.05);
 
-    // The button keeps its colour: lime is for what can be touched.
+    // The button keeps its colour: gold is for what can be touched.
     shade.set(opening ? d.open : d.idle);
     if (!opening && !button) shade.lerp(WHITE, n.lit);
     body.current.color.lerp(shade, calm ? 1 : 1 - Math.exp(-9 * Math.min(dt, 0.05)));
@@ -288,7 +288,7 @@ function Piece({ d, font, calm }: { d: Widget; font: string; calm: boolean }) {
       ink.current.color.lerpColors(WHITE, INK, THREE.MathUtils.smoothstep(red * 0.21 + green * 0.72 + blue * 0.07, 0.25, 0.42));
       ink.current.opacity = n.here;
     }
-    if (label.current) label.current.style.opacity = String(Math.max(0, Math.min(1, at === 0 ? (n.open - 0.45) * 3 : at < 7 ? n.lit * n.here : 0)));
+    if (label.current) label.current.style.opacity = String(Math.max(0, Math.min(1, at === 0 ? (n.open - 0.45) * 3 : 0)));
   });
 
   return (
@@ -330,7 +330,7 @@ export default function Layers({ calm }: { calm: boolean }) {
   return (
     <>
       <mesh geometry={frame} position-z={-0.18}>
-        <meshStandardMaterial color="#c3ccd6" metalness={0.95} roughness={0.28} />
+        <meshStandardMaterial color="#c5d4d4" metalness={0.95} roughness={0.28} />
       </mesh>
       <mesh geometry={glass} position-z={0.035}>
         <meshStandardMaterial color="#050608" roughness={0.12} metalness={0.3} />
@@ -338,12 +338,12 @@ export default function Layers({ calm }: { calm: boolean }) {
       {/* Power on one side, volume on the other. */}
       {([[1.08, 0.75, 0.62], [-1.08, 1.0, 0.36], [-1.08, 0.5, 0.36]] as const).map(([x, y, h]) => (
         <RoundedBox key={`${x}${y}`} args={[0.05, h, 0.09]} radius={0.02} position={[x, y, -0.06]}>
-          <meshStandardMaterial color="#aab4bf" metalness={0.95} roughness={0.3} />
+          <meshStandardMaterial color="#acbdbc" metalness={0.95} roughness={0.3} />
         </RoundedBox>
       ))}
       {/* The cameras, for whoever drags the phone round. */}
       <RoundedBox args={[0.92, 0.92, 0.1]} radius={0.045} position={[0.46, 1.5, -0.21]}>
-        <meshStandardMaterial color="#0d4a8d" metalness={0.5} roughness={0.35} />
+        <meshStandardMaterial color="#105451" metalness={0.5} roughness={0.35} />
       </RoundedBox>
       {([[0.67, 1.71], [0.67, 1.29], [0.25, 1.5]] as const).map(([x, y]) => (
         <mesh key={`${x}${y}`} position={[x, y, -0.27]} rotation-x={Math.PI / 2}>

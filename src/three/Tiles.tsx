@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import { more, type Glyph } from '@/lib/content';
-import { LIME, damp, stage, still } from '@/lib/stage';
+import { GOLD, damp, stage, still } from '@/lib/stage';
 import { Studio, usePicture, type SceneProps } from './kit';
 
 /** Each drawn in a 100 × 100 box. */
@@ -64,7 +64,7 @@ function Tile({ i, calm }: { i: number; calm: boolean }) {
   const body = useRef<THREE.MeshPhysicalMaterial>(null!);
   const map = usePicture(1, 1, 320, (c, w) => {
     c.scale(w / 100, w / 100);
-    c.fillStyle = c.strokeStyle = white ? '#0b0b0c' : '#ffffff';
+    c.fillStyle = c.strokeStyle = white ? '#051a1c' : '#ffffff';
     c.lineCap = c.lineJoin = 'round';
     DRAW[glyph](c);
   }, glyph);
@@ -74,7 +74,7 @@ function Tile({ i, calm }: { i: number; calm: boolean }) {
     const me = stage.tile === i;
     const t = calm ? 0 : s.clock.elapsedTime;
     g.position.z = damp(g.position.z, (me ? 1.15 : 0) + Math.sin(t * 0.9 + i * 1.3) * 0.07, 9, dt);
-    body.current.color.lerp(shade.set(me ? LIME : white ? '#ffffff' : '#0d4c93'), 1 - Math.exp(-10 * Math.min(dt, 0.05)));
+    body.current.color.lerp(shade.set(me ? GOLD : white ? '#ffffff' : '#177975'), 1 - Math.exp(-10 * Math.min(dt, 0.05)));
     g.rotation.y = damp(g.rotation.y, me ? 0.42 : 0, 8, dt);
     g.rotation.x = damp(g.rotation.x, me ? -0.3 : 0, 8, dt);
   });

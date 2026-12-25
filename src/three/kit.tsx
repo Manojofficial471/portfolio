@@ -35,7 +35,7 @@ export function sheet(w: number, h: number, r: number) {
 export function useFont() {
   const [font, setFont] = useState('');
   useEffect(() => {
-    const name = getComputedStyle(document.documentElement).getPropertyValue('--font-flex').trim() || 'system-ui';
+    const name = getComputedStyle(document.documentElement).getPropertyValue('--font-anek').trim() || 'system-ui';
     let here = true;
     const done = () => here && setFont(name);
     document.fonts.load(`700 40px ${name}`).then(done, done);

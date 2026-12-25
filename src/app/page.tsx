@@ -1,9 +1,13 @@
+import City from '@/components/City';
+import Contact from '@/components/Contact';
 import More from '@/components/More';
 import Scene from '@/components/Scene';
 import Story from '@/components/Story';
-import Street from '@/components/Street';
-import Terminal from '@/components/Terminal';
-import { jobs, me, own, school, tools } from '@/lib/content';
+import Swap from '@/components/Swap';
+import { jobs, me, own, school, tools, work } from '@/lib/content';
+
+/** What the buttons under my own apps say while the mouse is on them. */
+const SAYS: Record<string, string> = { 'Visit the site': 'Take a look', 'Download for Android': 'Get the app', Code: 'Read it' };
 
 export default function Page() {
   return (
@@ -13,22 +17,22 @@ export default function Page() {
           Manoj
         </a>
         <nav aria-label="Main">
-          <a href="#story">How apps work</a>
           <a href="#apps">My apps</a>
           <a href="#work">Work</a>
+          <a href="#story">How apps work</a>
           <a href="#about">About</a>
         </nav>
         <a className="btn small" href={`mailto:${me.email}`}>
-          Email me
+          <Swap then="Say hello">Email me</Swap>
         </a>
       </header>
 
       <main id="top">
-        <Story />
+        <City />
 
         <div id="apps">
           {own.map((a) => (
-            <section key={a.id} className={`app ${a.id}`}>
+            <section key={a.id} className={`lit app ${a.id}`}>
               <div className="app-words">
                 <h2>{a.name}</h2>
                 <p className="tagline">{a.line}</p>
@@ -37,7 +41,7 @@ export default function Page() {
                 <div className="row">
                   {a.links.map((l, i) => (
                     <a key={l.href} className={i ? 'btn line' : 'btn'} href={l.href}>
-                      {l.label}
+                      <Swap then={SAYS[l.label] ?? l.label}>{l.label}</Swap>
                     </a>
                   ))}
                 </div>
@@ -47,16 +51,35 @@ export default function Page() {
           ))}
         </div>
 
-        <section id="work" className="street">
-          <div className="street-head">
-            <h2>Apps that get people moving</h2>
-            <p>Four I’ve worked on professionally. Three of the four help someone catch a ride.</p>
+        <section id="work" className="lit client">
+          <div>
+            <h2>Client work</h2>
+            <p>Four apps I’ve worked on professionally.</p>
           </div>
-          <Scene name="street" label="A toy street in 3D with a taxi, a bus, a cab and a site pickup truck driving along it." />
-          <Street />
+          <ul>
+            {work.map((w) => (
+              <li key={w.name}>
+                <h3>{w.name}</h3>
+                <p className="kind">{w.kind}</p>
+                <p>{w.text}</p>
+                {w.links.length > 0 && (
+                  <p className="links">
+                    {w.links.map((l) => (
+                      <a key={l.href} href={l.href}>
+                        {l.label}
+                        <span className="unseen">, {w.name} on Google Play</span>
+                      </a>
+                    ))}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <section className="shelf">
+        <Story />
+
+        <section className="lit shelf">
           <h2>More from my shelf</h2>
           <div className="shelf-grid">
             <Scene name="tiles" label="Four 3D app icons, one for each app in the list." />
@@ -64,7 +87,7 @@ export default function Page() {
           </div>
         </section>
 
-        <section id="about" className="about">
+        <section id="about" className="lit about">
           <div>
             <h2>Where I’ve worked</h2>
             {jobs.map((j) => (
@@ -93,22 +116,12 @@ export default function Page() {
                 </div>
               ))}
             </dl>
-            <Terminal />
           </div>
         </section>
       </main>
 
-      <footer className="foot">
-        <h2>Have an app in mind?</h2>
-        <a className="mail" href={`mailto:${me.email}`}>
-          {me.email}
-        </a>
-        <p>
-          <a href={`tel:${me.phone.replace(/ /g, '')}`}>{me.phone}</a>
-          <a href={me.linkedin}>LinkedIn</a>
-          <a href={me.github}>GitHub</a>
-          <a href={me.resume}>Résumé</a>
-        </p>
+      <footer className="lit foot">
+        <Contact />
       </footer>
     </>
   );

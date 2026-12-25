@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, RoundedBox } from '@react-three/drei';
-import { LIME, damp, flow, stage, still } from '@/lib/stage';
+import { GOLD, damp, flow, stage, still } from '@/lib/stage';
 import Layers from './Layers';
+import Real, { Name, pair } from './Real';
 import { Studio, useFont, usePicture, type SceneProps } from './kit';
 import { END, FLOOR, MAST, SPOT, STOP, air, along, cableA, cableB } from './route';
 
@@ -61,7 +62,7 @@ function Floor({ calm }: { calm: boolean }) {
           varying float glow, touch;
           void main() {
             float d = length(gl_PointCoord - 0.5);
-            gl_FragColor = vec4(mix(vec3(0.36, 0.58, 0.82), vec3(0.2, 0.9, 0.2), touch), glow * smoothstep(0.5, 0.35, d));
+            gl_FragColor = vec4(mix(vec3(0.27, 0.62, 0.58), vec3(1.0, 0.72, 0.12), touch), glow * smoothstep(0.5, 0.35, d));
           }`,
       }),
     [],
@@ -104,12 +105,13 @@ type V3 = [number, number, number];
 type Shot = { look: V3; far: number; turn: number; rise: number; tall?: { look: V3; far: number } };
 const SHOTS: Shot[] = [
   { look: [0.55, -0.1, 0], far: 11.6, turn: -0.1, rise: 0.1, tall: { look: [0.85, -0.1, 0], far: 18 } },
-  { look: [0.2, 0, 0], far: 11, turn: -0.05, rise: 0.08, tall: { look: [0.55, -0.05, 0], far: 15.5 } },
-  { look: [0.35, 0.8, 0], far: 8.6, turn: 0.1, rise: 0.14, tall: { look: [0.45, 0.35, 0], far: 13 } },
-  { look: [0.35, 0.45, 0], far: 8.6, turn: -0.12, rise: 0.05, tall: { look: [0.3, 0.2, 0], far: 13 } },
-  { look: [0.35, -0.35, 0], far: 8.6, turn: 0.08, rise: 0.12, tall: { look: [0.35, 0.1, 0], far: 13.8 } },
-  { look: [0.35, -0.8, 0], far: 8.8, turn: -0.1, rise: 0.16, tall: { look: [0.5, 0.1, 0], far: 13.8 } },
-  { look: [0.4, -0.5, 0], far: 9.2, turn: 0.1, rise: 0.12, tall: { look: [0.4, 0, 0], far: 14 } },
+  // While both phones are built, the camera keeps the pair in view.
+  { look: [1.22, 0, 0], far: 12.4, turn: -0.05, rise: 0.08, tall: { look: [1.22, 0, 0], far: 18.6 } },
+  { look: [1.22, 0, 0], far: 11.9, turn: 0.08, rise: 0.12, tall: { look: [1.22, 0, 0], far: 18.6 } },
+  { look: [1.22, 0, 0], far: 11.9, turn: -0.08, rise: 0.06, tall: { look: [1.22, 0, 0], far: 18.6 } },
+  { look: [1.22, 0, 0], far: 11.9, turn: 0.06, rise: 0.1, tall: { look: [1.22, 0, 0], far: 18.6 } },
+  { look: [1.22, 0, 0], far: 11.9, turn: -0.08, rise: 0.13, tall: { look: [1.22, 0, 0], far: 18.6 } },
+  { look: [1.22, 0, 0], far: 11.9, turn: 0.06, rise: 0.1, tall: { look: [1.22, 0, 0], far: 18.6 } },
   { look: [5.9, -0.95, -3], far: 9, turn: 0.3, rise: 0.12, tall: { look: [6, -0.9, -3], far: 14 } },
   { look: [13.2, 0.1, -6], far: 14.5, turn: -0.28, rise: 0.1, tall: { look: [14, 0.4, -6], far: 28 } },
   { look: [21.5, -1.1, -8.6], far: 9, turn: 0.3, rise: 0.14, tall: { look: [21.5, -0.75, -8.6], far: 14.5 } },
@@ -167,7 +169,9 @@ function Eye({ calm }: { calm: boolean }) {
     // A tall screen shows less to each side, so it stands further back.
     const aspect = size.width / size.height;
     const back = narrow ? THREE.MathUtils.clamp(0.505 / aspect, 0.72, 1.2) : THREE.MathUtils.clamp(1.55 / aspect, 1, 1.35);
-    view.far = mix(fa.far, fb.far) * back;
+    // A short phone has less room under the words, so the pair stands further off.
+    const short = narrow ? 1 + 0.4 * THREE.MathUtils.clamp((740 - size.height) / 170, 0, 1) : 1;
+    view.far = mix(fa.far * (pair(i) ? short : 1), fb.far * (pair(i + 1) ? short : 1)) * back;
     view.look.set(mix(fa.look[0], fb.look[0]), mix(fa.look[1], fb.look[1]), mix(fa.look[2], fb.look[2]));
     camera.position.set(
       view.look.x + Math.sin(turn) * Math.cos(rise) * view.far,
@@ -179,7 +183,7 @@ function Eye({ calm }: { calm: boolean }) {
     const { width: w, height: hh } = size;
     (camera as THREE.PerspectiveCamera).setViewOffset(w, hh, narrow ? 0 : -w * 0.2, narrow ? -hh * (0.085 + 0.075 * Math.max(0, 1 - p.at * 1.5)) : 0, w, hh);
 
-    live.up = calm ? +(p.at > 5.6) : damp(live.up, p.at > 6.3 ? 1 : 0, 3.2, dt);
+    live.up = calm ? +(p.at > 6.5) : damp(live.up, p.at > 6.3 ? 1 : 0, 3.2, dt);
   }, -1);
   return null;
 }
@@ -293,11 +297,11 @@ function Taps({ calm }: { calm: boolean }) {
         >
           <mesh>
             <sphereGeometry args={[0.14, 16, 12]} />
-            <meshBasicMaterial color={LIME} toneMapped={false} />
+            <meshBasicMaterial color={GOLD} toneMapped={false} />
           </mesh>
           <mesh>
             <sphereGeometry args={[0.27, 16, 12]} />
-            <meshBasicMaterial color={LIME} transparent opacity={0.22} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial color={GOLD} transparent opacity={0.22} depthWrite={false} toneMapped={false} />
           </mesh>
         </group>
       ))}
@@ -333,7 +337,7 @@ function Standing({ at, name, term, top, children }: { at: Stop; name?: string; 
   );
 }
 
-const Dark = ({ color = '#093e78' }: { color?: string }) => <meshStandardMaterial color={color} metalness={0.5} roughness={0.4} />;
+const Dark = ({ color = '#0a5a58' }: { color?: string }) => <meshStandardMaterial color={color} metalness={0.5} roughness={0.4} />;
 
 /** A material that lights up when a tap reaches [at]. */
 function Glow({ at, idle = 0.12, when = 0, per = 0 }: { at: Stop; idle?: number; when?: number; per?: number }) {
@@ -341,7 +345,7 @@ function Glow({ at, idle = 0.12, when = 0, per = 0 }: { at: Stop; idle?: number;
   useFrame(() => {
     const g = live.glow[at];
     const v = idle + (1 - idle) * Math.min(1, Math.max(0, g * (1 + per) - when * per));
-    m.current.color.set(LIME).multiplyScalar(v);
+    m.current.color.set(GOLD).multiplyScalar(v);
   });
   return <meshBasicMaterial ref={m} toneMapped={false} />;
 }
@@ -353,7 +357,7 @@ function Board() {
   return (
     <>
       <RoundedBox args={[3, 1.6, 0.34]} radius={0.14} position-y={1.75}>
-        <Dark color="#093e78" />
+        <Dark color="#0a5a58" />
       </RoundedBox>
       {[0, 1, 2].map((i) => (
         <Flap key={i} x={(i - 1) * 0.92} digit={digits[i]} font={font} />
@@ -385,13 +389,13 @@ function Flap({ x, digit, font }: { x: number; digit: string; font: string }) {
     c.roundRect(0, 0, w, h, w * 0.13);
     c.fill();
     if (font) {
-      c.fillStyle = '#0b0b0c';
+      c.fillStyle = '#051a1c';
       c.font = `800 ${h * 0.8}px ${font}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(digit, w / 2, h * 0.54);
     }
-    c.fillStyle = '#093e78';
+    c.fillStyle = '#0a5a58';
     c.fillRect(0, h / 2 - 2, w, 4);
   }, `${digit}${font}`);
   useEffect(() => {
@@ -417,7 +421,7 @@ function Mast({ at }: { at: 'mastA' | 'mastB' }) {
   useFrame((s) => {
     const { online } = flow.get();
     const g = live.glow[at];
-    lamp.current.color.set(LIME).multiplyScalar(online ? 0.55 + g * 0.45 : Math.sin(s.clock.elapsedTime * 6) > 0 ? 0.5 : 0.08);
+    lamp.current.color.set(GOLD).multiplyScalar(online ? 0.55 + g * 0.45 : Math.sin(s.clock.elapsedTime * 6) > 0 ? 0.5 : 0.08);
     rings.current.forEach((r, i) => {
       if (!r) return;
       const k = (1 - g + i * 0.16) % 1;
@@ -434,14 +438,14 @@ function Mast({ at }: { at: 'mastA' | 'mastB' }) {
         return (
           <mesh key={i} position={foot.clone().add(head).multiplyScalar(0.5)} quaternion={q}>
             <cylinderGeometry args={[0.03, 0.045, foot.distanceTo(head), 8]} />
-            <Dark color="#8fb2d6" />
+            <Dark color="#95d0cd" />
           </mesh>
         );
       })}
       {[0.75, 1.5, 2.2, 2.85].map((y) => (
         <mesh key={y} position-y={y} rotation-x={Math.PI / 2}>
           <torusGeometry args={[0.62 - (y / MAST) * 0.55, 0.022, 6, 30]} />
-          <Dark color="#8fb2d6" />
+          <Dark color="#95d0cd" />
         </mesh>
       ))}
       <mesh position-y={MAST}>
@@ -458,7 +462,7 @@ function Mast({ at }: { at: 'mastA' | 'mastB' }) {
           }}
         >
           <torusGeometry args={[0.5, 0.012, 6, 48]} />
-          <meshBasicMaterial color={LIME} transparent opacity={0} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial color={GOLD} transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
       ))}
     </>
@@ -469,12 +473,12 @@ function Server() {
   return (
     <>
       <RoundedBox args={[1.7, 3, 1.3]} radius={0.08} position-y={1.55}>
-        <Dark color="#072c55" />
+        <Dark color="#0d4643" />
       </RoundedBox>
       {Array.from({ length: 7 }, (_, i) => (
         <group key={i} position={[0, 0.42 + i * 0.38, 0.66]}>
           <RoundedBox args={[1.5, 0.29, 0.06]} radius={0.028}>
-            <Dark color="#14579f" />
+            <Dark color="#1d847f" />
           </RoundedBox>
           <mesh position={[-0.58, 0, 0.04]}>
             <circleGeometry args={[0.05, 16]} />
@@ -509,7 +513,7 @@ function Data() {
         >
           <mesh>
             <cylinderGeometry args={[1.15, 1.15, 0.42, 64]} />
-            <Dark color="#0d4a8f" />
+            <Dark color="#167671" />
           </mesh>
           <mesh position-y={0.215} rotation-x={Math.PI / 2}>
             <torusGeometry args={[1.13, 0.022, 8, 72]} />
@@ -540,7 +544,7 @@ function Cables() {
     <group ref={group} visible={false}>
       {tubes.map((g, i) => (
         <mesh key={i} geometry={g}>
-          <meshStandardMaterial color="#5f8fc2" metalness={0.3} roughness={0.5} />
+          <meshStandardMaterial color="#68b9b5" metalness={0.3} roughness={0.5} />
         </mesh>
       ))}
       <points ref={sky} geometry={trail}>
@@ -558,7 +562,7 @@ function All() {
     const { step } = flow.get();
     const open = step === 0 ? stage.apart : 0;
     // In the last, wide view it turns towards the camera.
-    g.rotation.y = damp(g.rotation.y, step === 11 ? -0.5 : 0.34 + open * 0.3, 4.5, dt);
+    g.rotation.y = damp(g.rotation.y, step === 11 ? -0.5 : pair(step) ? 0.16 : 0.34 + open * 0.3, 4.5, dt);
     g.rotation.x = damp(g.rotation.x, 0.02 + open * 0.1, 4.5, dt);
     g.position.y = calm ? 0 : Math.sin(s.clock.elapsedTime * 0.8) * 0.04;
   });
@@ -568,7 +572,11 @@ function All() {
       <Floor calm={calm} />
       <group ref={phone} rotation={[0.1, 0.6, 0]}>
         <Layers calm={calm} />
+        <Name>Toy app</Name>
       </group>
+      <Suspense fallback={null}>
+        <Real calm={calm} />
+      </Suspense>
       <Cables />
       <Standing at="state" name="Memory" term="State" top={2.75}>
         <group rotation-y={0.15}>

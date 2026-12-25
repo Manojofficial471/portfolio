@@ -3,8 +3,8 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import Apart from '@/components/Apart';
 import Scene from '@/components/Scene';
+import Swap from '@/components/Swap';
 import { chapters, type Chapter } from '@/lib/chapters';
-import { me } from '@/lib/content';
 import { flow, stage, still } from '@/lib/stage';
 
 const LAST = chapters.length;
@@ -15,11 +15,11 @@ function Play({ kind }: { kind: NonNullable<Chapter['play']> }) {
   return (
     <div className="play">
       <button type="button" className="btn" onClick={flow.tap}>
-        Press the button
+        <Swap then="Go on, press">Press the button</Swap>
       </button>
       {kind !== 'tap' && (
         <button type="button" className="btn line" role="switch" aria-checked={online} onClick={() => flow.online(!online)}>
-          Internet: {online ? 'on' : 'off'}
+          <Swap then={online ? 'Switch it off' : 'Switch it on'}>{`Internet: ${online ? 'on' : 'off'}`}</Swap>
         </button>
       )}
       <output aria-live="polite">
@@ -53,24 +53,16 @@ export default function Story() {
   }, []);
 
   return (
-    <section className="story" ref={track} aria-label="How a Flutter app works, from one widget to one saved tap">
+    <section id="story" className="story" ref={track} aria-label="How a Flutter app works, from one widget to one saved tap">
       <div className={`world ${step > 6 ? 'far' : ''} ${step === LAST ? 'last' : ''}`}>
         <Scene
           name="world"
-          label="A 3D phone, first pulled apart into its Flutter widgets, then built again one widget at a time. A tap then travels from the phone through state, the internet, a server and a database, and back."
+          label="A 3D phone, first pulled apart into its Flutter widgets, then built again one widget at a time beside KaasuWise, a real app made of the same pieces. A tap then travels from the phone through state, the internet, a server and a database, and back."
         />
 
         <div className={`words opening ${step === 0 ? 'now' : ''}`}>
-          <h1>Manoj builds Flutter apps</h1>
-          <p>I make apps for Android and iPhone, from {me.city}. Scroll to watch one being built, piece by piece, then see what happens behind the screen when you press a button.</p>
-          <div className="row">
-            <a className="btn" href="#apps">
-              See my apps
-            </a>
-            <a className="btn line" href={me.resume}>
-              Résumé
-            </a>
-          </div>
+          <h2>What happens when you press a button?</h2>
+          <p>Scroll to watch a toy app and a real one being built side by side, piece by piece. Then follow one tap behind the screen and back.</p>
         </div>
         <div className={`extras ${step === 0 ? 'now' : ''}`}>
           <Apart />
@@ -80,6 +72,11 @@ export default function Story() {
           <div key={c.name} className={`words ${step === i + 1 ? 'now' : ''}`}>
             <h2>{c.title}</h2>
             <p>{c.text}</p>
+            {c.real && (
+              <p className="real">
+                <b>In KaasuWise:</b> {c.real}
+              </p>
+            )}
             {c.term && <p className="term">Developers call this: {c.term}</p>}
             {c.play && <Play kind={c.play} />}
           </div>
@@ -96,7 +93,6 @@ export default function Story() {
         </ol>
         <p className="hint">Drag to look around. Tap the floor.</p>
       </div>
-      <span id="story" style={{ top: `calc((100% - 100svh + 4.5rem) / ${LAST})` }} />
     </section>
   );
 }
