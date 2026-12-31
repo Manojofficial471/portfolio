@@ -111,20 +111,41 @@ export const SHAPE: Record<Shape, () => THREE.BufferGeometry> = {
 /** How far each roof rises above the walls, so extras stand on top of it. */
 export const ROOF: Record<Shape, number> = { tower: 0.23, round: 0.34, steps: 0.17, house: 0.38, shop: 0.05 };
 
-/** A tree [high] units tall: a trunk, and a crown of single leaves. The uv of a leaf is its own luck, for colour and flutter. */
-function tree(x: number, z: number, high: number, leaves: number) {
+/** A branch from one point to another, thinner at its end. */
+function limb(from: THREE.Vector3, to: THREE.Vector3, r: number, r2: number) {
+  const way = to.clone().sub(from), long = way.length();
+  const g = new THREE.CylinderGeometry(r2, r, long, 5, 1, true).translate(0, long / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize())).translate(from.x, from.y, from.z);
+  return part(g, 'trunk', [0, 0], [0, 1]);
+}
+
+/**
+ * Grows a tree [high] units tall: a trunk, branches reaching out by the golden angle, and a clump of leaves at the end of each.
+ * The uv of a leaf is its own luck, for colour and flutter. A [far] tree has the same outline from far fewer pieces.
+ */
+function tree(x: number, z: number, high: number, leaves: number, branches = 6, far = false) {
+  if (far) leaves = Math.round(leaves / 5);
   let seed = 7 + x * 31 + z * 17;
   const luck = () => ((seed = (Math.abs(Math.sin(seed * 12.9898 + 4.1)) * 43758.5453) % 1), seed);
   const p: number[] = [], n: number[] = [], uv: number[] = [];
-  const r = high * 0.33, mid = high * 0.66, size = high * 0.1;
+  const size = (high * 1.5) / Math.sqrt(leaves), middle = new THREE.Vector3(x, high * 0.62, z);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), out = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const clumps = Array.from({ length: branches + 1 }, (_, i) => {
+    // The last one is the top of the tree.
+    if (i === branches) return { at: new THREE.Vector3(x, high * 0.8, z), r: high * 0.19, from: high * 0.55 };
+    const turn = i * 2.39996 + luck() * 0.5, out = high * (0.15 + luck() * 0.06);
+    return { at: new THREE.Vector3(x + Math.cos(turn) * out, high * (0.52 + (i / branches) * 0.2 + luck() * 0.04), z + Math.sin(turn) * out), r: high * (0.15 + luck() * 0.045), from: high * (0.32 + (i / branches) * 0.2) };
+  });
   for (let i = 0; i < leaves; i++) {
-    const turn = luck() * Math.PI * 2, y = luck() * 1.7 - 0.7, flat = Math.sqrt(Math.max(0, 1 - y * y)), far = 0.62 + luck() * 0.38;
+    const { at, r } = clumps[i % clumps.length];
+    const turn = luck() * Math.PI * 2, y = luck() * 1.75 - 0.75, flat = Math.sqrt(Math.max(0, 1 - y * y)), far = 0.7 + luck() * 0.42;
     out.set(Math.cos(turn) * flat, y, Math.sin(turn) * flat);
-    const c = out.clone().multiplyScalar(r * far).add(new THREE.Vector3(x, mid, z));
+    const c = out.clone().multiplyScalar(r * far).add(at);
     // Two directions along the leaf, turned a random way.
     a.crossVectors(out, up).normalize().applyAxisAngle(out, luck() * Math.PI * 2);
     b.crossVectors(out, a).normalize().addScaledVector(out, luck() * 0.8 - 0.4);
+    // Lit partly as one round crown, partly as its own clump.
+    out.multiplyScalar(0.6).add(c.clone().sub(middle).normalize().multiplyScalar(0.4)).normalize();
     const tone = [luck(), luck()];
     const tip = (s: number, t: number) => p.push(c.x + (a.x * s + b.x * t) * size, c.y + (a.y * s + b.y * t) * size, c.z + (a.z * s + b.z * t) * size);
     for (const [s, t] of [[-1, 0], [0, -0.55], [1, 0], [-1, 0], [1, 0], [0, 0.55]]) {
@@ -138,14 +159,18 @@ function tree(x: number, z: number, high: number, leaves: number) {
   crown.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
   crown.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return [
-    tube(high * 0.05, 'trunk', [0, 0], [0, high * 0.6], x, z, high * 0.025, 6),
-    part(new THREE.SphereGeometry(r * 0.72, 8, 6).translate(x, mid, z), 'crown', [0, 0], [0, 1]),
+    tube(high * 0.05, 'trunk', [0, 0], [0, high * 0.6], x, z, high * 0.022, far ? 4 : 8),
+    ...(far ? [] : clumps).map(({ at, from }) => limb(new THREE.Vector3(x, from, z), at, high * 0.018, high * 0.007)),
+    ...clumps.map(({ at, r }) => part(new THREE.SphereGeometry(r * 0.72, far ? 5 : 7, far ? 3 : 5).translate(at.x, at.y, at.z), 'crown', [0, 0], [0, 1])),
     part(crown, 'leaf', [0, 0], [0, 1]),
   ];
 }
 /** A big tree for the avenue around the palace. */
 export const AVENUE = 1.25;
-export const avenueTree = () => mergeGeometries(tree(0, 0, AVENUE, 230));
+export const avenueTree = () => mergeGeometries(tree(0, 0, AVENUE, 720, 8));
+
+/** The three small trees round a building. */
+export const garden = (far: boolean) => mergeGeometries([...tree(-0.54, 0.54, 0.5, 200, 5, far), ...tree(0.54, 0.54, 0.58, 220, 5, far), ...tree(0.55, -0.5, 0.44, 180, 5, far)]);
 
 export const EXTRA: Record<Exclude<Extra, 'none'>, () => THREE.BufferGeometry> = {
   flag: () => mergeGeometries([tube(0.013, 'metal', [1, 0], [1, 0.55], 0, 0, 0.013, 6), box(0.3, 0.015, 'glow', [1, 0.35], [1, 0.53], 0.16, 0)]),
@@ -155,7 +180,7 @@ export const EXTRA: Record<Exclude<Extra, 'none'>, () => THREE.BufferGeometry> =
       tube(0.15, 'metal', [1, 0.12], [1, 0.32], 0, 0, 0.15, 18),
       tube(0.16, 'trim', [1, 0.32], [1, 0.38], 0, 0, 0.03, 18),
     ]),
-  trees: () => mergeGeometries([...tree(-0.54, 0.54, 0.5, 80), ...tree(0.54, 0.54, 0.58, 90), ...tree(0.55, -0.5, 0.44, 72)]),
+  trees: () => garden(false),
   star: () => {
     const r = 0.15, points = Array.from({ length: 10 }, (_, i) => {
       const a = (i / 10) * Math.PI * 2, d = i % 2 ? r * 0.45 : r;

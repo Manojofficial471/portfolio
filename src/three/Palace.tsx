@@ -159,10 +159,10 @@ export default function Palace({ calm, time: clock }: { calm: boolean; time: { v
         <meshStandardMaterial color="#eadcc2" roughness={0.75} emissive="#7a4a12" emissiveIntensity={0.22} />
       </mesh>
       <mesh geometry={g.gold}>
-        <meshStandardMaterial color="#f0b030" metalness={0.85} roughness={0.27} emissive="#a35c00" emissiveIntensity={0.28} side={THREE.DoubleSide} />
+        <meshStandardMaterial color="#f0b030" metalness={1} roughness={0.24} emissive="#a35c00" emissiveIntensity={0.2} side={THREE.DoubleSide} />
       </mesh>
       <mesh geometry={g.glow}>
-        <meshBasicMaterial color="#ffd88a" toneMapped={false} />
+        <meshBasicMaterial color={[1.9, 1.3, 0.5]} toneMapped={false} />
       </mesh>
       <mesh geometry={g.cloth}>
         <meshStandardMaterial color="#b0152f" roughness={0.9} emissive="#5a0010" emissiveIntensity={0.5} />

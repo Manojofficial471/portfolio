@@ -8,12 +8,16 @@ import { APP_SQUARES, EXTRAS, LIGHTS, SHAPES, WALLS, plot, spot, square, type Ex
 import { me, towers } from '@/lib/content';
 import { GOLD, damp, still } from '@/lib/stage';
 import { DRAFT, town } from '@/lib/town';
+import Foliage, { type Bed } from './Foliage';
 import Leaves, { type Tree } from './Leaves';
 import Palace, { PALACE } from './Palace';
 import Traffic, { APART } from './Traffic';
 import Walk, { type Solid } from './Walk';
-import { Studio, type SceneProps } from './kit';
-import { AVENUE, EXTRA, KIND, ROOF, SHAPE, avenueTree, lamp, slab } from './shapes';
+import type { SceneProps } from './kit';
+import { Sight, arrange, crowd } from './crowd';
+import { MOON } from './lens';
+import { Beams, Glow, LEAN, NightLight, PBR, Road } from './night';
+import { AVENUE, EXTRA, KIND, ROOF, SHAPE, avenueTree, garden, lamp, slab } from './shapes';
 import { WET } from './wet';
 
 /** A building as it is drawn. [size] is the walls only; roofs and extras go on top. */
@@ -56,12 +60,12 @@ const wallShader = {
     uniform float time, wind;
     attribute float lift, kind, wide; attribute vec4 band;
     attribute vec2 aAt; attribute vec3 aSize, aLight, aBody; attribute vec4 aMisc; // born, id, quarter turns, dark
-    varying vec3 vN, vLight, vBody; varying vec2 vUv, vGrid, vCells; varying vec4 vMisc; varying float vKind, vY, vFar; varying vec3 vW;
+    varying vec3 vN, vLight, vBody; varying vec2 vUv, vGrid, vCells; varying vec4 vMisc; varying float vKind, vY, vFar; varying vec3 vW; varying vec2 vGround;
     void main() {
       vec3 p = vec3(position.x * aSize.x, position.y * aSize.y + lift, position.z * aSize.z);
       float a = aMisc.z * 1.5707963, c = cos(a), s = sin(a);
       mat2 turn = mat2(c, -s, s, c);
-      vN = normal; vN.xz = turn * vN.xz;
+      vN = normal; vN.xz = turn * vN.xz; vGround = p.xz;
       vY = p.y; vKind = kind; vMisc = aMisc; vLight = aLight; vBody = aBody; vUv = uv;
       float low = band.x * aSize.y + band.y, high = band.z * aSize.y + band.w;
       vCells = vec2(max(2.0, floor(wide * aSize.x / 0.2 + 0.01)), max(0.0, floor((high - low) / 0.235 + 0.01)));
@@ -83,76 +87,130 @@ const wallShader = {
     }`,
   fragmentShader: `
     uniform float time, hot, far; uniform vec3 glint;
-    varying vec3 vN, vLight, vBody; varying vec2 vUv, vGrid, vCells; varying vec4 vMisc; varying float vKind, vY, vFar; varying vec3 vW;
-    ${WET}
+    varying vec3 vN, vLight, vBody; varying vec2 vUv, vGrid, vCells; varying vec4 vMisc; varying float vKind, vY, vFar; varying vec3 vW; varying vec2 vGround;
+    ${WET} ${PBR}
+    // How far above white a lit window is. Pale lights need less than deep ones to look as bright.
+    float lamp(vec3 light) { return 1.7 / (0.75 + dot(light, vec3(0.2126, 0.7152, 0.0722))); }
     float luck(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
     float inside(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+    /** Tilts [n] by a surface [h] high, so its bumps catch the light. */
+    vec3 bumped(vec3 n, float h) {
+      vec3 x = dFdx(vW), y = dFdy(vW), a = cross(y, n), b = cross(n, x);
+      float d = dot(x, a);
+      vec3 to = abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b);
+      float size = length(to);
+      return size > 1e-12 ? to / size : n;
+    }
+    /** Turns the part of a wall under [pane] into dark, smooth glass. */
+    void glaze(inout Surface s, float pane, vec3 night) { s.base = mix(s.base, night, pane); s.rough = mix(s.rough, 0.07, pane); s.gloss = mix(s.gloss, 0.1, pane); }
     bool is(float k) { return abs(vKind - k) < 0.5; }
     void main() {
       vec3 n = normalize(vN);
       vec3 light = abs(hot - vMisc.y) < 0.5 ? glint : vLight;
       bool dark = vMisc.w > 0.5;
       float born = vMisc.x, lit = dark ? 0.0 : smoothstep(born, born + 0.6, time);
-      float sun = 0.4 + 0.55 * max(dot(n, normalize(vec3(-0.5, 0.75, 0.6))), 0.0) + 0.1 * max(n.x, 0.0);
       vec3 night = vec3(0.008, 0.016, 0.03);
-      vec3 c = vBody;
+      // What this surface is made of, and the light it gives off itself.
+      Surface s = Surface(vBody, 0.0, 0.82, 0.04);
+      vec3 shine = vec3(0.0);
       // The building being pointed at turns gold all over.
-      if (abs(hot - vMisc.y) < 0.5) c = mix(c, glint, 0.45);
+      if (abs(hot - vMisc.y) < 0.5) s.base = mix(s.base, glint, 0.45);
       vec2 tile = vGrid;
+      vec3 eye = normalize(cameraPosition - vW);
       #ifdef MIRROR
         vec2 ground = street(cameraPosition, vW);
         tile += vec2(0.07, 0.04) * ripple(ground, time);
+        eye.y = -eye.y;
       #endif
-      // Glass throws back the moon, and gold when it faces the palace.
-      vec3 eye = normalize(cameraPosition - vW), sunward = normalize(vec3(-0.5, 0.75, 0.6));
-      vec2 home = -vW.xz; float away = max(length(home), 0.1);
-      float warm = max(dot(n.xz, home / away), 0.0) / (1.0 + away * away * 0.1) * step(vY, 6.0);
-      vec3 gold = vec3(1.0, 0.55, 0.12);
-      float edge = pow(1.0 - max(dot(n, eye), 0.0), 3.0);
-      float streak = pow(max(0.0, 1.0 - abs(fract(dot(reflect(-eye, n), vec3(0.9, 0.55, 0.7)) * 1.3) - 0.5) * 7.0), 2.0);
-      vec3 shine = vec3(0.45, 0.6, 0.9) * (edge * 0.3 + streak * 0.2) + gold * warm * 0.3;
       vec2 soft = fwidth(vGrid) * 0.75, softUv = fwidth(vUv) * 0.75;
       #ifdef MIRROR
         // Water blurs what it mirrors, more so further down.
         float blur = min(0.1 + vY * 0.12, 0.3);
         soft += blur; softUv += blur * 0.2;
       #endif
-      if (${k('trim')}) c = mix(vBody, vec3(0.75, 0.8, 0.88), 0.3);
-      else if (${k('roof')}) c = vBody * 0.42;
-      else if (${k('leaf')}) c = vUv.x < 0.86 ? mix(vec3(0.03, 0.2, 0.05), vec3(0.13, 0.4, 0.07), vUv.y) : mix(vec3(0.6, 0.3, 0.03), vec3(0.75, 0.16, 0.03), vUv.y);
-      else if (${k('crown')}) c = vec3(0.012, 0.07, 0.025);
-      else if (${k('trunk')}) c = vec3(0.13, 0.07, 0.035);
-      else if (${k('metal')}) c = vec3(0.3, 0.36, 0.43);
-      else if (${k('slab')}) c = vec3(0.018, 0.045, 0.047);
-      else if (${k('awning')}) c = mix(light * 0.8, vec3(0.8), step(0.5, fract(vUv.x * 4.0)));
-      c *= sun;
-      if (!${k('slab')}) c += (c * 1.6 + 0.02) * gold * warm;
-      if (${k('roof')} || ${k('trim')} || ${k('metal')}) c += vec3(0.5, 0.62, 0.85) * pow(max(dot(reflect(-sunward, n), eye), 0.0), 18.0) * 0.45;
+      if (${k('trim')}) { s.base = mix(vBody, vec3(0.75, 0.8, 0.88), 0.3); s.rough = 0.5; }
+      else if (${k('roof')}) { s.base = vBody * 0.42; s.rough = 0.38; }
+      else if (${k('leaf')}) { s.base = vUv.x < 0.86 ? mix(vec3(0.03, 0.2, 0.05), vec3(0.13, 0.4, 0.07), vUv.y) : mix(vec3(0.6, 0.3, 0.03), vec3(0.75, 0.16, 0.03), vUv.y); s.rough = 0.55; }
+      else if (${k('crown')}) { s.base = vec3(0.012, 0.07, 0.025); s.rough = 0.95; }
+      else if (${k('trunk')}) { s.base = vec3(0.13, 0.07, 0.035); s.rough = 0.95; }
+      else if (${k('metal')}) { s.base = vec3(0.56, 0.6, 0.66); s.metal = 1.0; s.rough = 0.32; }
+      else if (${k('slab')}) { s.base = vec3(0.018, 0.045, 0.047); s.rough = 0.45; }
+      else if (${k('awning')}) { s.base = mix(light * 0.8, vec3(0.8), step(0.5, fract(vUv.x * 4.0))); s.rough = 0.9; }
       bool upright = abs(n.y) < 0.3;
+      bool leaf = ${k('leaf')}, trunk = ${k('trunk')};
+      #ifndef MIRROR
+        if (leaf) {
+          // Each leaf lies its own way within the round crown. Waxy on top, some more than others.
+          // From far away the leaves blend together; one by one they would only sparkle.
+          float away = smoothstep(7.0, 16.0, vFar);
+          n = mix(n, facingOf(vW, eye), 0.45 * (1.0 - away));
+          n /= max(length(n), 1e-3);
+          s.rough = mix(0.34 + 0.3 * vUv.y, 1.0, away);
+          s.base = mix(s.base, vec3(0.1, 0.27, 0.06), 0.6 * away);
+          // Low in the crown, less sky gets through.
+          s.base *= 0.72 + 0.28 * smoothstep(-0.7, 0.6, vN.y);
+        }
+        if (trunk) {
+          // Bark: long ridges that run up the tree.
+          float bark = wetNoise(vec2(vUv.x * 26.0, vY * 16.0)) * 0.7 + wetNoise(vec2(vUv.x * 60.0, vY * 50.0)) * 0.3;
+          float close = 1.0 - smoothstep(0.004, 0.02, max(fwidth(vW.y), fwidth(vW.x) + fwidth(vW.z)));
+          s.base *= mix(1.0, 0.45 + 1.1 * bark, close);
+          n = bumped(n, bark * 0.012 * close);
+        }
+        // Plaster and stone are never quite even. Far away the grain would flicker, so it fades.
+        if (vKind < 3.5 || ${k('slab')} || ${k('shopfront')}) {
+          vec2 face = upright ? vec2(vW.x * n.z - vW.z * n.x, vW.y) : vW.xz;
+          float step1 = max(fwidth(vW.x) + fwidth(vW.z), fwidth(vW.y));
+          float grain = 0.0;
+          if (step1 < 0.012) grain += (wetNoise(face * 90.0) - 0.5) * (1.0 - smoothstep(0.004, 0.012, step1));
+          if (step1 < 0.1) grain += (wetNoise(face * vec2(14.0, 3.0)) - 0.5) * (1.0 - smoothstep(0.03, 0.1, step1));
+          s.base *= 1.0 + 0.13 * grain;
+          s.rough = clamp(s.rough + 0.22 * grain, 0.2, 1.0);
+        }
+      #endif
       if (${k('windows')} && upright && vCells.y > 0.5) {
         vec2 cell = floor(tile), at = fract(tile);
         float frame = inside(at.x, 0.14, 0.86, soft.x) * inside(at.y, 0.16, 0.88, soft.y);
         float pane = inside(at.x, 0.21, 0.79, soft.x) * inside(at.y, 0.23, 0.82, soft.y);
         // The bar down the middle only shows up close.
         pane *= 1.0 - (1.0 - smoothstep(0.02, 0.1, soft.x)) * inside(at.x, 0.47, 0.53, soft.x);
-        float pick = luck(vec3(cell, vMisc.y * 0.37 + floor(n.x * 3.0 + n.z * 7.0) * step(vCells.x, 9.5)));
+        float pick = luck(vec3(cell, vMisc.y * 0.37 + floor(n.x * 3.0 + n.z * 7.0 + 0.5) * step(vCells.x, 9.5)));
         float on = step(0.3, pick) * smoothstep(0.0, 0.25, time - born - pick * 1.8);
         // A planned building shows its colour in the bottom row; the rest waits for the switch.
         if (dark) on = cell.y < 0.5 ? 0.9 : 0.0;
-        // Brighter towards the lamp, with a drawn curtain here and there.
-        float room = 0.72 + 0.4 * at.y - 0.35 * step(0.75, pick) * step(at.x, 0.45);
-        c = mix(c, mix(vBody, vec3(0.75, 0.8, 0.88), 0.22) * sun, frame);
-        c = mix(c, mix(night, light * room, on) + shine * (1.0 - 0.55 * on), pane);
+        // Brighter towards the lamp, with a drawn curtain here and there. Some rooms are much brighter than others.
+        float room = (0.62 + 0.55 * at.y * at.y - 0.35 * step(0.75, pick) * step(at.x, 0.45)) * (0.85 + 0.75 * fract(pick * 17.0));
+        s.base = mix(s.base, mix(vBody, vec3(0.75, 0.8, 0.88), 0.22), frame);
+        s.rough = mix(s.rough, 0.42, frame);
+        glaze(s, pane, night);
+        shine += light * room * on * pane * lamp(light);
       }
       if (${k('shopfront')} && upright) {
         float panes = max(3.0, floor(vCells.x * 0.75));
         float glass = inside(fract(vUv.x * panes), 0.06, 0.94, softUv.x * panes) * inside(vUv.y, 0.12, 0.92, softUv.y);
         float shelf = 1.0 - 0.45 * inside(vUv.y, 0.36, 0.42, softUv.y) - 0.35 * step(vUv.y, 0.36) * step(0.5, luck(vec3(floor(vUv.x * panes * 7.0), 1.0, vMisc.y)));
-        c = mix(c, mix(night, light * shelf, dark ? 0.35 : lit) + shine * 0.6, glass);
+        // Lamps hang from the shop's ceiling.
+        shelf *= 0.6 + 0.6 * vUv.y * vUv.y;
+        glaze(s, glass, night);
+        shine += light * shelf * (dark ? 0.35 : lit) * glass * lamp(light);
       }
-      if (${k('door')} && upright) c = mix(vBody * 0.3, light * (0.55 + 0.4 * vUv.y), dark ? 0.35 : lit);
-      if (${k('glow')}) c = light * (dark ? 0.45 : 0.45 + 0.6 * lit);
-      if (!${k('slab')}) c += light * lit * 0.13 * exp(-vY * 3.5);
+      if (${k('door')} && upright) { s.base = vBody * 0.3; s.rough = 0.35; float open = dark ? 0.35 : lit; s.base *= 1.0 - open; shine += light * (0.55 + 0.4 * vUv.y) * open; }
+      if (${k('glow')}) { s.base = vec3(0.0); shine += light * (dark ? 0.45 : 0.45 + 1.1 * lit * lamp(light)); }
+
+      #ifdef MIRROR
+        // Seen through ripples, the soft light is enough.
+        vec3 c = s.base * (1.0 - 0.6 * s.metal) * (0.4 + 0.6 * max(dot(n, MOONWARD), 0.0) + palaceLight(vW) * step(vY, 6.0) * max(dot(n, palaceWay(vW)), 0.0));
+      #else
+        vec3 c = leaf || trunk ? lightOn(s, n, eye, vW, leaf ? 0.55 : 0.0) : skyOn(s, n, eye) + lampOn(s, n, eye, MOONWARD, MOONLIGHT) + (${k('slab')} ? vec3(0.0) : lampOn(wideOf(s), n, eye, palaceWay(vW), palaceLight(vW) * step(vY, 6.0)));
+      #endif
+      // Where a building meets the ground, each hides the sky from the other.
+      #ifndef MIRROR
+        if (${k('slab')}) c *= 1.0 - 0.8 * exp(-max(max(abs(vGround.x), abs(vGround.y)) - 0.5, 0.0) * 22.0);
+        else if (vKind < 4.5 || ${k('shopfront')}) c *= 1.0 - 0.6 * exp(-vY * 15.0);
+      #endif
+      // Light from the windows spills over the foot of the building.
+      if (!${k('slab')}) c += (s.base * 0.35 + 0.08) * light * lit * exp(-vY * 3.5) * (1.0 - 0.7 * exp(-vY * 18.0));
+      c += shine;
       c = mix(c, vec3(0.0015, 0.0103, 0.0116), 0.7 * smoothstep(far * 0.9, far * 1.8, vFar));
       #ifdef MIRROR
         c = wet(c, ground, -vW.y, time);
@@ -177,27 +235,29 @@ const glowShader = {
     void main() {
       float d = max(0.0, 1.0 - length(vQ));
       float lit = vMisc.w > 0.5 ? 0.25 : smoothstep(vMisc.x, vMisc.x + 1.2, time);
-      gl_FragColor = vec4(abs(hot - vMisc.y) < 0.5 ? glint : vLight, d * d * 0.42 * lit);
+      // The pool of light starts just past the shadow at the foot of the walls. Lamps have no walls.
+      float foot = vMisc.y < -299.5 && vMisc.y > -300.5 ? 1.0 : 1.0 - 0.75 * exp(-max(max(abs(vQ.x), abs(vQ.y)) * 1.5 - 0.5, 0.0) * 16.0);
+      gl_FragColor = vec4(abs(hot - vMisc.y) < 0.5 ? glint : vLight, d * d * 0.42 * lit * foot);
       #include <colorspace_fragment>
     }`,
 };
 
 const facing = ({ at: [x, z] }: Lot): [number, number] => (Math.abs(x) > Math.abs(z) ? [x, 0] : [0, z]);
+const quarter = (l: Lot) => Math.round(Math.atan2(...facing(l)) / (Math.PI / 2));
 const tint = new THREE.Color();
 /** One drawing call for every building that shares a part. */
 function instanced(base: THREE.BufferGeometry, lots: Lot[], born: Map<number, number>) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = base.index;
   for (const [name, a] of Object.entries(base.attributes)) g.setAttribute(name, a);
-  g.instanceCount = lots.length;
-  const give = (name: string, n: number, f: (l: Lot) => number[]) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(lots.flatMap(f)), n));
-  give('aAt', 2, (l) => l.at);
-  give('aSize', 3, (l) => l.size);
-  give('aLight', 3, (l) => tint.set(l.light).toArray());
-  give('aBody', 3, (l) => tint.set(l.body).toArray());
-  // Doors face away from the middle, so people looking in from outside see the front.
-  give('aMisc', 4, (l) => [born.get(l.id) ?? 0, l.id, Math.round(Math.atan2(...facing(l)) / (Math.PI / 2)), l.dark ? 1 : 0]);
-  return g;
+  return crowd(
+    g,
+    [['aAt', 2], ['aSize', 3], ['aLight', 3], ['aBody', 3], ['aMisc', 4]],
+    // Doors face away from the middle, so people looking in from outside see the front.
+    lots.map((l) => [...l.at, ...l.size, ...tint.set(l.light).toArray(), ...tint.set(l.body).toArray(), born.get(l.id) ?? 0, l.id, quarter(l), l.dark ? 1 : 0]),
+    // The pool of light round a building is wider than its walls.
+    lots.map((l) => [...l.at, Math.max(l.top, 1.6) + 0.8]),
+  );
 }
 
 // Trees line the street around the palace, leaving its gate open.
@@ -205,6 +265,8 @@ const S = 2.12;
 const avenue: Lot[] = [[-S, -S], [S, -S], [S, S], [-S, S], [-S, -0.85], [-S, 0.85], [S, -0.85], [S, 0.85], [-0.95, -S], [0.95, -S], [-0.95, S], [0.95, S]].map(([x, z], i) => ({
   id: -200 - i, name: '', extra: 'none', light: LIGHTS.amber, body: '#000000', at: [x, z], size: [1, 1, 1], top: AVENUE,
 }));
+/** Past this, small trees are drawn from fewer pieces. */
+const FAR_TREES = 11;
 const avenueLeaves: Tree[] = avenue.map(({ at: [x, z] }) => [x, AVENUE, z, 0.38]);
 
 /** Two lamps to a block, on opposite corners. The palace has trees there instead. */
@@ -219,11 +281,12 @@ function lamps(reach: number): Lot[] {
 }
 
 function Buildings({ lots, calm, mirror, reach }: { lots: Lot[]; calm: boolean; mirror: boolean; reach: number }) {
-  const parts = useMemo<{ base: THREE.BufferGeometry; has: (l: Lot) => boolean }[]>(
+  const parts = useMemo<{ base: THREE.BufferGeometry; has: (l: Lot) => boolean; near?: number; far?: number }[]>(
     () => [
       { base: slab(), has: () => true },
       ...SHAPES.map((s) => ({ base: SHAPE[s](), has: (l: Lot) => l.shape === s })),
-      ...EXTRAS.filter((e) => e !== 'none').map((e) => ({ base: EXTRA[e](), has: (l: Lot) => l.extra === e })),
+      ...EXTRAS.filter((e) => e !== 'none').map((e) => ({ base: EXTRA[e](), has: (l: Lot) => l.extra === e, far: e === 'trees' ? FAR_TREES : undefined })),
+      { base: garden(true), has: (l) => l.extra === 'trees', near: FAR_TREES },
     ],
     [],
   );
@@ -233,7 +296,7 @@ function Buildings({ lots, calm, mirror, reach }: { lots: Lot[]; calm: boolean; 
   const glow = useMemo(() => ({ base: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), look: new THREE.ShaderMaterial(glowShader) }), []);
   const lit = useMemo(() => {
     const all = lamps(reach);
-    return { posts: instanced(lamp(), all, new Map()), pools: instanced(glow.base, all.map((l) => ({ ...l, dark: true })), new Map()) };
+    return { at: all.map((l) => l.at), posts: instanced(lamp(), all, new Map()), pools: instanced(glow.base, all.map((l) => ({ ...l, dark: true })), new Map()) };
   }, [reach, glow]);
   useEffect(() => () => [lit.posts, lit.pools].forEach((g) => g.dispose()), [lit]);
   const falling = useMemo<Tree[]>(
@@ -256,6 +319,15 @@ function Buildings({ lots, calm, mirror, reach }: { lots: Lot[]; calm: boolean; 
     return { drawn, halo: instanced(glow.base, lots, born) };
   }, [lots, calm, parts, glow, born]);
   useEffect(() => () => [...drawn, halo].forEach((g) => g.dispose()), [drawn, halo]);
+  // Draw only what the camera can see. After the camera has moved (0), before the picture is made (1).
+  const sight = useMemo(() => new Sight(), []), last = useRef<unknown[]>([]);
+  useFrame(({ camera }) => {
+    const fresh = last.current[0] !== drawn || last.current[1] !== lit;
+    if (!sight.moved(camera as THREE.PerspectiveCamera) && !fresh) return;
+    last.current = [drawn, lit];
+    drawn.forEach((g, i) => arrange(g, sight, parts[i].near, parts[i].far));
+    [halo, trees, lit.pools, lit.posts].forEach((g) => arrange(g, sight));
+  }, 0.5);
   return (
     <>
       <mesh geometry={halo} material={glow.look} frustumCulled={false} />
@@ -265,6 +337,7 @@ function Buildings({ lots, calm, mirror, reach }: { lots: Lot[]; calm: boolean; 
       <mesh geometry={trees} material={wall} frustumCulled={false} />
       <mesh geometry={lit.pools} material={glow.look} frustumCulled={false} />
       <mesh geometry={lit.posts} material={wall} frustumCulled={false} />
+      <Beams at={lit.at} time={uniforms.time} far={uniforms.far} />
       {/* Everything but the paving, which lies flat. */}
       {mirror && [...drawn.slice(1), trees, lit.posts].map((g, i) => <mesh key={i} geometry={g} material={mirrored} frustumCulled={false} />)}
       {!calm && <Leaves trees={falling} time={uniforms.time} />}
@@ -322,9 +395,10 @@ function Sky() {
       <points geometry={stars} frustumCulled={false}>
         <pointsMaterial color="#c9d8f0" size={1.7} sizeAttenuation={false} transparent opacity={0.75} depthWrite={false} />
       </points>
-      <mesh position={[-62, 88, -140]}>
+      <mesh position={MOON}>
         <sphereGeometry args={[7, 32, 24]} />
-        <meshBasicMaterial color="#f3efe2" />
+        {/* Brighter than white, so it glows. */}
+        <meshBasicMaterial color={[2.1, 2, 1.75]} />
       </mesh>
     </>
   );
@@ -334,12 +408,18 @@ function Sky() {
 const onFoot = new THREE.PerspectiveCamera();
 const person = { x: 0, z: 0, on: false };
 
-function Town() {
+function Town({ lean, onSlow }: { lean: number; onSlow: () => void }) {
   const { city, plan, mine, look, state, walking, designing } = useSyncExternalStore(town.listen, town.get, town.first);
   const { camera, gl, size } = useThree();
   const calm = useMemo(still, []);
   const [hover, setHover] = useState(0);
   const [near, setNear] = useState<number[]>([]);
+  // Plants come a moment later, so the page is ready to use sooner.
+  const [grown, setGrown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setGrown(true), 900);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     uniforms.wind.value = calm ? 0 : 1;
   }, [calm]);
@@ -347,6 +427,10 @@ function Town() {
   const planning = designing && state === 'open' && !mine;
 
   const standing = useMemo(() => [...landmarks, ...city.map((b) => lot(b.id, b, plot(b.id)))], [city]);
+  const beds = useMemo<Bed[]>(
+    () => standing.map((l) => ({ id: l.id, at: l.at, wide: l.size[0], high: l.shape === 'steps' ? l.size[1] / 2 : l.size[1], turn: quarter(l), flat: l.shape !== 'round' })),
+    [standing],
+  );
   // eslint-disable-next-line react-hooks/exhaustive-deps -- typing a name should not rebuild the city
   const draft = useMemo(() => (planning ? lot(last + 1, { ...plan, name: '' }, plot(last + 1), true) : null), [planning, last, plan.shape, plan.tall, plan.wall, plan.light, plan.extra]);
   const lots = useMemo(() => (draft ? [...standing, draft] : standing), [standing, draft]);
@@ -497,11 +581,14 @@ function Town() {
   return (
     <>
       <Plots from={1} to={plots} />
-      <Studio strength={0.7} />
+      <NightLight />
+      <Road reach={reach} time={uniforms.time} far={uniforms.far} />
+      <Glow light={!wide} street={walking} lean={lean} onSlow={onSlow} />
+      {grown && lean < LEAN.plants && <Foliage beds={beds} from={last + (planning ? 2 : 1)} to={plots} most={wide ? 60000 : 22000} time={uniforms.time} wind={uniforms.wind} far={uniforms.far} />}
       <Palace calm={calm} time={uniforms.time} />
       {/* A very big city skips the reflections on a phone, to stay smooth. */}
-      <Buildings lots={lots} calm={calm} mirror={wide || lots.length < 500} reach={reach} />
-      <Traffic reach={reach} person={person} time={uniforms.time} calm={calm} />
+      <Buildings lots={lots} calm={calm} mirror={lean < LEAN.plants && (wide || lots.length < 500)} reach={reach} />
+      <Traffic reach={reach} person={person} time={uniforms.time} calm={calm} close={walking} />
       <Sky />
       {walking && <Walk solids={solids} reach={reach} person={person} calm={calm} pose={onFoot} onNear={passing} />}
       {walking && near.map((id) => find(id)).map((l) => l && l !== draft && <Sign key={`near${l.id}`} lot={l} low />)}
@@ -515,9 +602,13 @@ function Town() {
 }
 
 export default function City({ active }: SceneProps) {
+  const [lean, setLean] = useState(0);
+  const slower = useCallback(() => setLean((n) => n + 1), []);
+  // Small screens are dense: past this, more pixels cost a lot and show little.
+  const sharp = useMemo(() => (matchMedia('(max-width: 900px)').matches ? 1.5 : 1.75), []);
   return (
-    <Canvas flat dpr={[1, 1.75]} frameloop={active ? 'always' : 'never'} camera={{ position: [0, 14, 30], fov: FOV, near: 1, far: 400 }} gl={{ alpha: true, antialias: true }} style={{ touchAction: 'pan-y', cursor: 'grab' }}>
-      <Town />
+    <Canvas flat dpr={[1, lean >= LEAN.sharp ? 1 : sharp]} frameloop={active ? 'always' : 'never'} camera={{ position: [0, 14, 30], fov: FOV, near: 1, far: 400 }} gl={{ alpha: true, antialias: false }} style={{ touchAction: 'pan-y', cursor: 'grab' }}>
+      <Town lean={lean} onSlow={slower} />
     </Canvas>
   );
 }

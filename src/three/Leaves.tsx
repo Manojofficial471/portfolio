@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { PBR } from './night';
 
 /** Where leaves can fall from: x, height, z, and how wide the tree is. */
 export type Tree = [number, number, number, number];
@@ -33,7 +34,7 @@ export default function Leaves({ trees, time }: { trees: Tree[]; time: { value: 
         side: THREE.DoubleSide,
         uniforms: { time },
         vertexShader: `
-          uniform float time; attribute vec4 aFrom, aDice; varying float vTone, vShade;
+          uniform float time; attribute vec4 aFrom, aDice; varying float vTone; varying vec2 vLeaf; varying vec3 vW;
           void main() {
             float t = fract(time * mix(0.07, 0.13, aDice.x) + aFrom.w);
             float fall = min(t / 0.8, 1.0), air = 1.0 - smoothstep(0.94, 1.0, fall);
@@ -45,14 +46,21 @@ export default function Leaves({ trees, time }: { trees: Tree[]; time: { value: 
             vec3 at = vec3(aFrom.x, mix(aFrom.y, 0.03, fall), aFrom.z);
             at.x += fall * 0.55 + sin(fall * 13.0 + aDice.w * 6.28) * 0.13;
             at.z += fall * 0.25 + cos(fall * 11.0 + aDice.y * 6.28) * 0.13;
-            vTone = aDice.z; vShade = 0.75 + 0.35 * abs(tip);
+            vTone = aDice.z; vLeaf = position.xy; vW = at + p;
             gl_Position = projectionMatrix * viewMatrix * vec4(at + p, 1.0);
           }`,
         fragmentShader: `
-          varying float vTone, vShade;
+          varying float vTone; varying vec2 vLeaf; varying vec3 vW;
+          ${PBR}
           void main() {
             vec3 c = vTone < 0.4 ? vec3(0.9, 0.36, 0.04) : vTone < 0.7 ? vec3(0.95, 0.6, 0.1) : vTone < 0.85 ? vec3(0.62, 0.1, 0.04) : vec3(0.2, 0.42, 0.1);
-            gl_FragColor = vec4(c * vShade, 1.0);
+            // A leaf is flat, so its own slope is all the shape it needs. Both sides count.
+            vec3 eye = normalize(cameraPosition - vW), n = facingOf(vW, eye);
+            // A pale rib down the middle, with veins running off it. Only close enough to see.
+            float close = 1.0 - smoothstep(0.05, 0.25, fwidth(vLeaf.y)), side = abs(vLeaf.x);
+            float vein = max(1.0 - smoothstep(0.02, 0.05, side), 0.6 * smoothstep(0.75, 0.95, cos((vLeaf.y - side * 0.8) * 24.0)));
+            c *= 0.72 * (1.0 + 0.4 * (vein - 0.3) * close);
+            gl_FragColor = vec4(lightOn(Surface(c, 0.0, 0.42 + 0.15 * vein * close, 0.045), n, eye, vW, 0.7), 1.0);
             #include <colorspace_fragment>
           }`,
       }),
